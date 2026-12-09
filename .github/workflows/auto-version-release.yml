@@ -316,13 +316,15 @@ jobs:
       # never links a draft.
       #
       # The wiki is its own git repository (<repo>.wiki.git), not a folder in the
-      # checkout, so it is cloned here. GITHUB_TOKEN with `contents: write` can
-      # push to the wiki of the same repository, so no extra secret is needed.
-      # If GitHub refuses the push, the run fails and says what to set up.
+      # checkout, so it is cloned here. GITHUB_TOKEN with `contents: write` is
+      # expected to reach the wiki of the same repository. If GitHub refuses
+      # that push, set a WIKI_TOKEN secret with write access to the repo: it is
+      # used first, and no workflow edit is needed. An empty secret is falsy, so
+      # the fallback to GITHUB_TOKEN keeps working until the secret is set.
       - name: Add the release to the wiki Version history page
         env:
           TAG: ${{ steps.version.outputs.tag }}
-          WIKI_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WIKI_TOKEN: ${{ secrets.WIKI_TOKEN || secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           WIKI_DIR="$(mktemp -d)"
