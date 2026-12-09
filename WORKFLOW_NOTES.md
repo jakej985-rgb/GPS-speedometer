@@ -42,3 +42,16 @@ If your Android project is located in a subdirectory (e.g., `android-project/`):
 ## 3. Artifact Paths
 
 Ensure the `path` under `actions/upload-artifact` matches exactly where your build outputs the APKs. You can verify this by running `./gradlew assembleDebug` locally and checking the output directory.
+
+## 4. When a Push to Main Cuts a Release
+
+`Auto Version Bump & Release` does not release on every push to `main`. It releases in these cases only:
+
+- **App code changed.** The `push` trigger has a `paths` filter for `app/src/**`, so GitHub starts the workflow only when a file under `app/src` changed. A change that touches only build files, docs or workflows never starts it, so there is no version bump and no release.
+- **A manual run.** `workflow_dispatch` always releases, because a person asked for it.
+
+GitHub does not allow `paths` and `paths-ignore` on the same event, so the old ignore list is gone. The `paths` filter covers those cases.
+
+### Why the commit message cannot decide this
+
+The gatekeeper also skips messages that start with `chore(deps)` or `chore(ci)`, which keeps Dependabot and tooling commits from releasing. That filter cannot cover merges: GitHub writes `Merge pull request #42 from ...` as the message of a merge commit, and that text never matches those prefixes. A comment-only pull request therefore released v1.9.1. The `paths` filter replaces guessing from the message.

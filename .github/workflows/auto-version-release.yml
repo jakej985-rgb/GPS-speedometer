@@ -3,11 +3,14 @@ name: Auto Version Bump & Release
 on:
   push:
     branches: [ main ]
-    paths-ignore:
-      - '.github/**'
-      - 'README.md'
-      - 'WORKFLOW_NOTES.md'
-      - '.gitignore'
+    # A push cuts a release only when it changes app code. GitHub applies this
+    # filter before the run starts, so a docs, workflow or build-file change
+    # never reaches the gatekeeper or the version bump. The commit message
+    # cannot decide this: a merged pull request produces "Merge pull request #N
+    # ...", which never matches a chore(deps) or chore(ci) prefix, so a
+    # comment-only change used to bump the version and publish a release.
+    paths:
+      - 'app/src/**'
   workflow_dispatch:
     inputs:
       bump_type:
@@ -38,66 +41,15 @@ jobs:
   # Reuses the CI workflow's test + lint job instead of duplicating it, so a
   # push to main runs the gate exactly once while still blocking the release
   # on a green run.
-  # A push cuts a release only when it changes app code. The commit-message
-  # filters in the gatekeeper below cannot decide this on their own: a merged
-  # pull request produces a "Merge pull request #N ..." message, which never
-  # matches a chore(deps) or chore(ci) prefix. So a comment-only change used to
-  # bump the version and publish a release. The diff decides now.
-  detect:
-    name: Detect app code changes
-    runs-on: ubuntu-24.04
-    outputs:
-      code: ${{ steps.diff.outputs.code }}
-
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-
-      - name: Diff the pushed range
-        id: diff
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          BEFORE: ${{ github.event.before }}
-          AFTER: ${{ github.event.after }}
-        run: |
-          # A manual run is an explicit request, so it always releases.
-          if [ "$EVENT_NAME" != "push" ]; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
-            echo "Manual run: release-worthy."
-            exit 0
-          fi
-
-          # No usable parent commit (new branch, force push): assume code changed.
-          if [ -z "$BEFORE" ] \
-            || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] \
-            || ! git cat-file -e "${BEFORE}^{commit}" 2>/dev/null; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
-            echo "No comparable base commit: release-worthy."
-            exit 0
-          fi
-
-          if git diff --quiet "$BEFORE" "$AFTER" -- 'app/src'; then
-            echo "code=false" >> "$GITHUB_OUTPUT"
-            echo "No change under app/src: skipping the version bump and the release."
-          else
-            echo "code=true" >> "$GITHUB_OUTPUT"
-            echo "App code changed: the release gate runs."
-          fi
-
   gatekeeper:
     name: Push Gatekeeper (Quality & Tests)
-    needs: detect
     # Automation commits do not cut releases: without this, every merged
     # Dependabot PR would publish a patch release. The dependency and CI prefixes
     # are filtered here rather than adding [skip ci] to the Dependabot commit
     # message, because a skip keyword in a PR's head commit also skips that PR's
     # CI run, which leaves the required status check Pending and makes the PR
-    # permanently unmergeable under the main ruleset. The detect job adds the
-    # case the message filters miss: a merge commit with no app code change.
+    # permanently unmergeable under the main ruleset.
     if: >-
-      needs.detect.outputs.code == 'true' &&
       !contains(github.event.head_commit.message, '[skip ci]') &&
       !contains(github.event.head_commit.message, 'chore(release):') &&
       !startsWith(github.event.head_commit.message, 'chore(deps)') &&
