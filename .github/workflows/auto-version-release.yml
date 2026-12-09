@@ -232,12 +232,14 @@ jobs:
         run: |
           PREV_TAG=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD 2>/dev/null || true)
 
-          # Only features, fixes, performance work and reverts change what a
-          # user gets. The internal types (ci, chore, docs, build, test, style,
-          # refactor) and dependency bumps stay out of the notes. So does
-          # internal work that wears a user-visible type, such as "fix(ci): ...".
-          USER_VISIBLE='^(feat|fix|perf|revert)(\([^)]*\))?!?:'
-          INTERNAL_SCOPE='^(feat|fix|perf|revert)\((ci|build|deps|docs|test|tests)\)'
+          # The notes keep what a user gets and drop internal work. A plain
+          # title stays in, because a real change can reach main without a type
+          # prefix; dropping it would hide the change from the notes. What goes
+          # out is the internal types (ci, chore, docs, build, test, style,
+          # refactor), dependency bumps, and internal work that wears another
+          # type, such as "fix(ci): ...".
+          INTERNAL_TYPE='^(ci|chore|docs|build|test|style|refactor)(\([^)]*\))?!?:'
+          INTERNAL_SCOPE='^[a-z]+\((ci|build|deps|docs|test|tests)\)!?:'
 
           if [ -n "$PREV_TAG" ]; then
             echo "Listing commits since $PREV_TAG"
@@ -253,9 +255,22 @@ jobs:
           # grep exits 1 when nothing matches, and the step runs under pipefail,
           # so `|| true` keeps an empty list from failing the run.
           COMMITS=$(git log "${RANGE[@]}" --no-merges --pretty=format:'%s' \
-            | grep -iE "$USER_VISIBLE" \
+            | grep -viE "$INTERNAL_TYPE" \
             | grep -viE "$INTERNAL_SCOPE" \
             | sed 's/^/- /' || true)
+
+          # A release runs because app code changed, so an empty list means the
+          # notes would hide the change. Stop before anything is tagged, and say
+          # how to fix it: land one more commit with a clear title.
+          if [ -z "$COMMITS" ] && [ -n "$PREV_TAG" ] \
+            && [ -n "$(git diff --name-only "$PREV_TAG..HEAD" -- app/src | head -1)" ]; then
+            echo "::error::App code changed since $PREV_TAG, but every title in that range is internal."
+            echo "The release notes would not name the change, so nothing is tagged."
+            git log "${RANGE[@]}" --no-merges --pretty=format:'  %h %s'
+            echo ""
+            echo "Land one more commit with a clear title, or with no type prefix, and run the workflow again."
+            exit 1
+          fi
 
           {
             printf '## GPS Speedometer %s\n\n' "$TAG"
