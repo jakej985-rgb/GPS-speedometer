@@ -2,9 +2,14 @@
 
 ## Report a vulnerability
 
-Send an email to **jakej985@gmail.com**. Do not open a public issue for a security problem.
+Use one of these two private ways:
 
-Put these facts in the email:
+- **GitHub.** Open the **Security** tab of this repository, then **Report a vulnerability**. This starts a private advisory that only you and I can read.
+- **Email.** Send a message to **jakej985@gmail.com**.
+
+Do not open a public issue for a security problem.
+
+Put these facts in the report:
 
 - What the problem is, and what a person could do with it.
 - The app version. The release file name shows it, for example `GPS-Speedometer-v1.9.2-release.apk`. You can also read it in **Settings > Apps > GPS Speedometer**.
