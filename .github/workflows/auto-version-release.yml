@@ -229,6 +229,7 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
           CODE: ${{ steps.version.outputs.code }}
           SHA: ${{ github.sha }}
+          EVENT: ${{ github.event_name }}
         run: |
           PREV_TAG=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD 2>/dev/null || true)
 
@@ -259,17 +260,29 @@ jobs:
             | grep -viE "$INTERNAL_SCOPE" \
             | sed 's/^/- /' || true)
 
-          # A release runs because app code changed, so an empty list means the
-          # notes would hide the change. Stop before anything is tagged, and say
-          # how to fix it: land one more commit with a clear title.
-          if [ -z "$COMMITS" ] && [ -n "$PREV_TAG" ] \
-            && [ -n "$(git diff --name-only "$PREV_TAG..HEAD" -- app/src | head -1)" ]; then
-            echo "::error::App code changed since $PREV_TAG, but every title in that range is internal."
-            echo "The release notes would not name the change, so nothing is tagged."
-            git log "${RANGE[@]}" --no-merges --pretty=format:'  %h %s'
-            echo ""
-            echo "Land one more commit with a clear title, or with no type prefix, and run the workflow again."
-            exit 1
+          # A push release runs because app code changed, so an empty list means
+          # the notes would hide the change. An automatic run stops before
+          # anything is tagged and asks for a clear title. A hand run goes on and
+          # lists every title, because a person looked at the range and chose to
+          # publish; without that way out, the app change could not leave at all.
+          APP_CHANGED=''
+          if [ -n "$PREV_TAG" ] && [ -n "$(git diff --name-only "$PREV_TAG..HEAD" -- app/src | head -1)" ]; then
+            APP_CHANGED=yes
+          fi
+
+          if [ -z "$COMMITS" ] && [ -n "$APP_CHANGED" ]; then
+            if [ "$EVENT" != 'workflow_dispatch' ]; then
+              echo "::error::App code changed since $PREV_TAG, but every title in that range is internal."
+              echo "The release notes would not name the change, so nothing is tagged."
+              git log "${RANGE[@]}" --no-merges --pretty=format:'  %h %s'
+              echo ""
+              echo "Land one more commit with a clear title, or with no type prefix, and run the workflow again."
+              echo "To publish this change now, run the workflow by hand: it lists every title instead of stopping."
+              exit 1
+            fi
+            echo "::warning::A hand run found no clear title in the range; listing every title instead."
+            COMMITS=$(git log "${RANGE[@]}" --no-merges \
+              --invert-grep --grep='^chore(release):' --pretty=format:'- %s' || true)
           fi
 
           {
