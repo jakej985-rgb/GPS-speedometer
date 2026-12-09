@@ -83,22 +83,39 @@ jobs:
 
       - name: Determine bump level
         id: bump_level
-        # Commit messages and user input are passed through env, never spliced into the
-        # script body: a merge commit's multi-line message would otherwise be executed
-        # as shell commands and fail the step.
+        # The user input is passed through env, never spliced into the script
+        # body, so its text is data and not shell commands.
         env:
           EVENT_NAME: ${{ github.event_name }}
           BUMP_INPUT: ${{ github.event.inputs.bump_type }}
-          COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             BUMP="$BUMP_INPUT"
-          elif printf '%s' "$COMMIT_MSG" | grep -qiE "breaking change|BREAKING:"; then
-            BUMP="major"
-          elif printf '%s' "$COMMIT_MSG" | grep -qiE "^feat(\(.*\))?:"; then
-            BUMP="minor"
           else
-            BUMP="patch"
+            # Every commit since the last tag counts, not only the commit on top
+            # of main. A merge commit says "Merge pull request #N ...", so
+            # looking at it alone gave a patch bump even when the pull request
+            # brought in a feature.
+            # Subjects and bodies: a breaking change is usually named in the
+            # body footer, a feature in the subject.
+            PREV_TAG=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD 2>/dev/null || true)
+            if [ -n "$PREV_TAG" ]; then
+              echo "Reading the commits since $PREV_TAG"
+              COMMITS=$(git log "$PREV_TAG..HEAD" --no-merges --pretty=format:'%s%n%b')
+            else
+              # A short history has no HEAD~20 to start from, so the fallback
+              # counts back from HEAD instead of naming a range.
+              echo "No earlier tag found; reading the last 20 commits"
+              COMMITS=$(git log HEAD --no-merges --max-count=20 --pretty=format:'%s%n%b')
+            fi
+
+            if printf '%s\n' "$COMMITS" | grep -qiE 'breaking change|breaking:'; then
+              BUMP="major"
+            elif printf '%s\n' "$COMMITS" | grep -qiE '^feat(\(.*\))?:'; then
+              BUMP="minor"
+            else
+              BUMP="patch"
+            fi
           fi
           : "${BUMP:=patch}"
           echo "bump=$BUMP" >> "$GITHUB_OUTPUT"
