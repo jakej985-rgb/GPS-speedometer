@@ -8,14 +8,16 @@ body:
       value: |
         Before you start: read the [Diagnostics](https://github.com/jakej985-rgb/GPS-speedometer/wiki/Diagnostics) page. The lookup log there answers many speed limit questions.
 
-        Do not report a security problem here. Read [SECURITY.md](https://github.com/jakej985-rgb/GPS-speedometer/blob/main/SECURITY.md) instead.
+        A speed limit that is wrong or missing in OpenStreetMap is not an app bug. The app reads the limit from OpenStreetMap, so report it there. See [Speed limit data](https://github.com/jakej985-rgb/GPS-speedometer/wiki/Speed-Limit-Data).
+
+        A crash or a wrong reading belongs here, in a bug report. Do not report a security problem here: read [SECURITY.md](https://github.com/jakej985-rgb/GPS-speedometer/blob/main/SECURITY.md) instead.
 
   - type: textarea
     id: what-happened
     attributes:
       label: What happened
       description: Say what the app did, and what you saw.
-      placeholder: The speed limit panel stayed empty on the M4, but the road has a 70 limit.
+      placeholder: The app closed itself when I turned the phone sideways on the map screen.
     validations:
       required: true
 
@@ -26,8 +28,9 @@ body:
       description: Number the steps so I can follow them.
       placeholder: |
         1. Start tracking.
-        2. Drive onto the M4 westbound.
-        3. Watch the speed limit panel.
+        2. Open the map screen.
+        3. Turn the phone sideways.
+        4. The app closes.
     validations:
       required: true
 
@@ -35,7 +38,7 @@ body:
     id: version
     attributes:
       label: App version
-      description: The release file name shows it, for example GPS-Speedometer-v1.9.2-release.apk. You can also read it in Settings > Apps > GPS Speedometer.
+      description: The release file name shows it, for example GPS-Speedometer-v1.9.2-release.apk. You can also read it in Android Settings > Apps > GPS Speedometer.
       placeholder: v1.9.2
     validations:
       required: true
