@@ -231,15 +231,19 @@ jobs:
           SHA: ${{ github.sha }}
         run: |
           PREV_TAG=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD 2>/dev/null || true)
-          if [ -n "$PREV_TAG" ]; then
-            RANGE="$PREV_TAG..HEAD"
-            echo "Listing commits since $PREV_TAG"
-          else
-            RANGE="HEAD~20..HEAD"
-            echo "No earlier tag found; listing the last 20 commits"
-          fi
 
-          COMMITS=$(git log "$RANGE" --no-merges --invert-grep --grep='^chore(release):' --pretty=format:'- %s' --max-count=50)
+          if [ -n "$PREV_TAG" ]; then
+            echo "Listing commits since $PREV_TAG"
+            COMMITS=$(git log "$PREV_TAG..HEAD" --no-merges \
+              --invert-grep --grep='^chore(release):' --pretty=format:'- %s' --max-count=50)
+          else
+            # The same fallback as the bump level step: a short history has no
+            # HEAD~20 to start from, so count back from HEAD instead of naming
+            # a range.
+            echo "No earlier tag found; listing the last 20 commits"
+            COMMITS=$(git log HEAD --no-merges \
+              --invert-grep --grep='^chore(release):' --pretty=format:'- %s' --max-count=20)
+          fi
 
           {
             printf '## GPS Speedometer %s\n\n' "$TAG"
