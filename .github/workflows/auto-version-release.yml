@@ -127,11 +127,13 @@ jobs:
           CODE=$(grep '^VERSION_CODE=' version.properties | cut -d'=' -f2 | tr -d '[:space:]')
           TAG="v${MAJOR}.${MINOR}.${PATCH}"
 
-          echo "major=$MAJOR" >> $GITHUB_OUTPUT
-          echo "minor=$MINOR" >> $GITHUB_OUTPUT
-          echo "patch=$PATCH" >> $GITHUB_OUTPUT
-          echo "code=$CODE" >> $GITHUB_OUTPUT
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
+          {
+            echo "major=$MAJOR"
+            echo "minor=$MINOR"
+            echo "patch=$PATCH"
+            echo "code=$CODE"
+            echo "tag=$TAG"
+          } >> "$GITHUB_OUTPUT"
 
           echo "New Version: $TAG (versionCode: $CODE)"
 
@@ -157,7 +159,7 @@ jobs:
             ls -R app/build/outputs || true
             exit 1
           fi
-          ls -lh "${release_apks[@]}" "${debug_apks[@]}"
+          du -h "${release_apks[@]}" "${debug_apks[@]}"
 
       # The notes list what changed since the previous tag, so a user can see
       # what an update brings. Merge commits are skipped: their subject is
@@ -184,8 +186,8 @@ jobs:
 
           {
             printf '## GPS Speedometer %s\n\n' "$TAG"
-            printf -- '- Version Code: `%s`\n' "$CODE"
-            printf -- '- Built from commit `%s`.\n\n' "$(printf '%s' "$SHA" | cut -c1-7)"
+            printf -- "- Version Code: \`%s\`\n" "$CODE"
+            printf -- "- Built from commit \`%s\`.\n\n" "$(printf '%s' "$SHA" | cut -c1-7)"
             printf '### Changes\n\n'
             if [ -n "$COMMITS" ]; then
               printf '%s\n' "$COMMITS"
