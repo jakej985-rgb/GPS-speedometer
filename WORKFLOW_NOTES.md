@@ -54,6 +54,12 @@ Dependency and build-file changes (`app/build.gradle.kts`, the root `build.gradl
 
 GitHub does not allow `paths` and `paths-ignore` on the same event, so the old ignore list is gone. The `paths` filter covers those cases.
 
+## 5. Branch Deletion After a Merge
+
+This repository has "Automatically delete head branches" turned on (Settings → General → Pull requests). GitHub deletes the head branch when a pull request is **merged**.
+
+GitHub does not delete it when a pull request is only **closed**. An abandoned branch stays on the remote until someone deletes it, with the **Delete branch** button on the pull request page or with `git push origin --delete <branch>`.
+
 ### Why the commit message cannot decide this
 
 The gatekeeper also skips messages that start with `chore(deps)` or `chore(ci)`, which keeps Dependabot and tooling commits from releasing. That filter cannot cover merges: GitHub writes `Merge pull request #42 from ...` as the message of a merge commit, and that text never matches those prefixes. A comment-only pull request therefore released v1.9.1. The `paths` filter replaces guessing from the message.
