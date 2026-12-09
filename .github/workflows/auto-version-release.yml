@@ -310,6 +310,60 @@ jobs:
           TAG: ${{ steps.version.outputs.tag }}
         run: gh release edit "$TAG" --draft=false
 
+      # The Version history page on the wiki is a hand-kept table, so it went
+      # stale whenever nobody added a row. This step adds the row for the release
+      # that was just published. It runs after the publish step, so the page
+      # never links a draft.
+      #
+      # The wiki is its own git repository (<repo>.wiki.git), not a folder in the
+      # checkout, so it is cloned here. GITHUB_TOKEN with `contents: write` can
+      # push to the wiki of the same repository, so no extra secret is needed.
+      # If GitHub refuses the push, the run fails and says what to set up.
+      - name: Add the release to the wiki Version history page
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          WIKI_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          WIKI_DIR="$(mktemp -d)"
+          PAGE="Version-History.md"
+          WIKI_REPO="https://github.com/${GITHUB_REPOSITORY}.wiki.git"
+          PUSH_URL="https://x-access-token:${WIKI_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git"
+
+          git clone --depth 1 "$WIKI_REPO" "$WIKI_DIR"
+          cd "$WIKI_DIR"
+
+          if grep -q "releases/tag/${TAG})" "$PAGE"; then
+            echo "${TAG} is already on the page; nothing to add."
+            exit 0
+          fi
+
+          DATE=$(date -u +'%-d %b %Y')
+          ROW="| [${TAG}](https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}) (latest) | ${DATE} |"
+
+          # Newest first: the row goes under the table's header rule, and the
+          # (latest) mark moves from the old first row to the new one.
+          awk -v row="$ROW" '
+            !inserted && /^\| --- \| --- \|$/ { print; print row; inserted = 1; next }
+            { gsub(/ \(latest\)/, ""); print }
+          ' "$PAGE" > page.new
+          mv page.new "$PAGE"
+
+          if ! grep -qF "$ROW" "$PAGE"; then
+            echo "::error::Could not find the Version history table header in ${PAGE}; add the row by hand."
+            exit 1
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add "$PAGE"
+          git commit -m "Add ${TAG} to the version history"
+
+          if ! git push "$PUSH_URL" HEAD:master; then
+            echo "::error::Cannot push to the wiki. GITHUB_TOKEN may not reach the wiki repository: add a token with write access as the WIKI_TOKEN secret and pass it here."
+            exit 1
+          fi
+
       # If the push never succeeded, drop the draft so a retry starts clean.
       - name: Discard draft release on failure
         if: failure() && steps.push_bump.outcome != 'success'
