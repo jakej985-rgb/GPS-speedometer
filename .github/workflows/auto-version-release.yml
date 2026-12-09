@@ -3,14 +3,22 @@ name: Auto Version Bump & Release
 on:
   push:
     branches: [ main ]
-    # A push cuts a release only when it changes app code. GitHub applies this
-    # filter before the run starts, so a docs, workflow or build-file change
-    # never reaches the gatekeeper or the version bump. The commit message
-    # cannot decide this: a merged pull request produces "Merge pull request #N
-    # ...", which never matches a chore(deps) or chore(ci) prefix, so a
-    # comment-only change used to bump the version and publish a release.
+    # A push cuts a release when it changes the app or a file that shapes the
+    # app. GitHub applies this filter before the run starts, so a docs or
+    # workflow change never reaches the gatekeeper or the version bump. The
+    # build files are in the list because a dependency, SDK or Gradle change
+    # alters what a user gets, even when no file under app/src changes. The
+    # commit message cannot decide this: a merged pull request produces "Merge
+    # pull request #N ...", which never matches a chore(deps) or chore(ci)
+    # prefix, so a comment-only change used to bump the version and publish a
+    # release.
     paths:
       - 'app/src/**'
+      - 'app/build.gradle.kts'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/wrapper/gradle-wrapper.properties'
   workflow_dispatch:
     inputs:
       bump_type:
@@ -260,13 +268,19 @@ jobs:
             | grep -viE "$INTERNAL_SCOPE" \
             | sed 's/^/- /' || true)
 
+          # The same paths as the push filter at the top of this file. A change
+          # to any of them can change what a user gets, so the notes must name
+          # it.
+          APP_PATHS=(app/src app/build.gradle.kts build.gradle.kts settings.gradle.kts
+            gradle.properties gradle/wrapper/gradle-wrapper.properties)
+
           # A push release runs because app code changed, so an empty list means
           # the notes would hide the change. An automatic run stops before
           # anything is tagged and asks for a clear title. A hand run goes on and
           # lists every title, because a person looked at the range and chose to
           # publish; without that way out, the app change could not leave at all.
           APP_CHANGED=''
-          if [ -n "$PREV_TAG" ] && [ -n "$(git diff --name-only "$PREV_TAG..HEAD" -- app/src | head -1)" ]; then
+          if [ -n "$PREV_TAG" ] && [ -n "$(git diff --name-only "$PREV_TAG..HEAD" -- "${APP_PATHS[@]}" | head -1)" ]; then
             APP_CHANGED=yes
           fi
 
@@ -298,6 +312,10 @@ jobs:
             # Every release points at the install steps, so a user who lands on
             # the release page does not have to find the wiki alone.
             printf '\nTo install this release, see [Install](https://github.com/%s/wiki/Install).\n' \
+              "$GITHUB_REPOSITORY"
+            # The same route back to the maintainer, so a user who finds a fault in
+            # this build does not have to find the bug form alone.
+            printf 'Found a problem? [Open a bug report](https://github.com/%s/issues/new?template=bug_report.yml).\n' \
               "$GITHUB_REPOSITORY"
           } > release-notes.md
 
