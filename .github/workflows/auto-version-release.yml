@@ -149,7 +149,15 @@ jobs:
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
 
-      - name: Verify APK artifacts
+      # A missing or wrong keystore secret still produces an APK: Gradle signs
+      # nothing and the build stays green. Publishing that APK would ship an
+      # unsigned or wrongly signed app. So before anything is tagged, assert the
+      # signature verifies and that the signer is the key in the decoded
+      # keystore. The check is the one CI runs on every pull request.
+      - name: Verify APK artifacts and release signature
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
         run: |
           shopt -s nullglob
           release_apks=(app/build/outputs/apk/release/*.apk)
@@ -160,6 +168,38 @@ jobs:
             exit 1
           fi
           du -h "${release_apks[@]}" "${debug_apks[@]}"
+
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          APKSIGNER=$(find "$SDK"/build-tools -maxdepth 2 -name apksigner -type f 2>/dev/null | sort -V | tail -1)
+          if [ -z "$APKSIGNER" ]; then
+            echo "::error::apksigner not found under $SDK/build-tools"
+            exit 1
+          fi
+
+          # The certificate in the keystore, as hex without separators, so it can
+          # be compared with what apksigner reports for the APK.
+          STORE_CERT=$(keytool -list -v -keystore release.jks -alias "$KEY_ALIAS" \
+            -storepass "$KEYSTORE_PASSWORD" \
+            | grep -m1 'SHA256:' | awk -F'SHA256: ' '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
+          if [ -z "$STORE_CERT" ]; then
+            echo "::error::Could not read alias $KEY_ALIAS from release.jks; the keystore secret or the alias is wrong"
+            exit 1
+          fi
+
+          for apk in "${release_apks[@]}"; do
+            if ! "$APKSIGNER" verify --print-certs "$apk" > signature.txt 2>&1; then
+              cat signature.txt
+              echo "::error::$apk is unsigned, or its signature does not verify"
+              exit 1
+            fi
+            APK_CERT=$(grep -m1 'certificate SHA-256 digest' signature.txt \
+              | awk -F'SHA-256 digest: ' '{print $2}' | tr -d ':' | tr 'A-F' 'a-f')
+            if [ "$APK_CERT" != "$STORE_CERT" ]; then
+              echo "::error::$apk is not signed with alias $KEY_ALIAS (APK: $APK_CERT, keystore: $STORE_CERT)"
+              exit 1
+            fi
+            echo "Signature OK: $apk is signed with alias $KEY_ALIAS"
+          done
 
       # The notes list what changed since the previous tag, so a user can see
       # what an update brings. Merge commits are skipped: their subject is
