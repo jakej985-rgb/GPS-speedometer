@@ -1,0 +1,79 @@
+name: Bug report
+description: Tell me about a problem in the app.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Before you start: read the [Diagnostics](https://github.com/jakej985-rgb/GPS-speedometer/wiki/Diagnostics) page. The lookup log there answers many speed limit questions.
+
+        Do not report a security problem here. Read [SECURITY.md](https://github.com/jakej985-rgb/GPS-speedometer/blob/main/SECURITY.md) instead.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: Say what the app did, and what you saw.
+      placeholder: The speed limit panel stayed empty on the M4, but the road has a 70 limit.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Number the steps so I can follow them.
+      placeholder: |
+        1. Start tracking.
+        2. Drive onto the M4 westbound.
+        3. Watch the speed limit panel.
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      description: The release file name shows it, for example GPS-Speedometer-v1.9.2-release.apk. You can also read it in Settings > Apps > GPS Speedometer.
+      placeholder: v1.9.2
+    validations:
+      required: true
+
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: Pixel 6a, Android 14
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install the app
+      options:
+        - Release APK from the Releases page
+        - Debug APK from the Releases page
+        - I built it myself
+    validations:
+      required: true
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Diagnostics log
+      description: Optional. On the Trip History screen, tap the bug icon to export speed_diagnostics.csv, then drag the file here. It stays on your phone until you attach it.
+      render: text
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send
+      options:
+        - label: I searched the open and closed issues and found no report of this problem.
+          required: true
+        - label: This is not a security problem.
+          required: true
