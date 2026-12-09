@@ -21,6 +21,25 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A workflow file with a YAML mistake, a bad expression or a wrong action
+  # input only shows up when GitHub tries to run it, which is after the merge.
+  # This job lints every file under .github/workflows on the pull request, so
+  # the author sees the error before it reaches main.
+  workflows:
+    name: Lint Workflow Files
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      # The image runs actionlint from the repository root, so no paths are
+      # needed. The version is pinned: a new release must be a deliberate bump.
+      - name: Run actionlint
+        uses: docker://rhysd/actionlint:1.7.12
+        with:
+          args: -color
+
   test:
     name: Run Unit Tests & Lint
     runs-on: ubuntu-24.04
