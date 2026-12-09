@@ -25,7 +25,7 @@ val vCode = versionProps.getProperty("VERSION_CODE", "1").toInt()
 
 android {
     namespace = "com.example.gpsspeedometer"
-    // Compose 1.13 (compose-bom 2026.11.01) requires compiling against API 37.1+
+    // Compose 1.13.1 (compose-bom 2026.12.00) requires compiling against API 37.1+
     compileSdk {
         version = release(37) {
             minorApiLevel = 1
