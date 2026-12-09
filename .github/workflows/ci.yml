@@ -35,13 +35,12 @@ jobs:
 
       # The image runs actionlint from the repository root, so no paths are
       # needed. The version is pinned: a new release must be a deliberate bump.
-      # shellcheck is turned off (`-shellcheck=`): the image ships it, and it
-      # flags style in shell steps that already work. This job is about broken
-      # workflow files, not shell style. Turn it on once those are cleaned up.
+      # The image ships shellcheck too, so a shell mistake inside a `run:` step
+      # fails here as well as a broken workflow file does.
       - name: Run actionlint
         uses: docker://rhysd/actionlint:1.7.12
         with:
-          args: -color -shellcheck=
+          args: -color
 
   test:
     name: Run Unit Tests & Lint
@@ -128,7 +127,7 @@ jobs:
             ls -R app/build/outputs || true
             exit 1
           fi
-          ls -lh "${debug_apks[@]}" "${release_apks[@]}"
+          du -h "${debug_apks[@]}" "${release_apks[@]}"
 
           # The APK rename moved from the removed applicationVariants API to
           # androidComponents. A silent regression would still publish, under a
@@ -142,7 +141,7 @@ jobs:
           echo "APK naming OK: $(basename "${named[0]}")"
 
           SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
-          APKSIGNER=$(ls -1 "$SDK"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          APKSIGNER=$(find "$SDK"/build-tools -maxdepth 2 -name apksigner -type f 2>/dev/null | sort -V | tail -1)
           if [ -z "$APKSIGNER" ]; then
             echo "::error::apksigner not found under $SDK/build-tools"
             exit 1
