@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Wiki
+    url: https://github.com/jakej985-rgb/GPS-speedometer/wiki
+    about: Install steps, settings, permissions, speed limit data, releases and the development notes.
+  - name: Report a security vulnerability
+    url: https://github.com/jakej985-rgb/GPS-speedometer/security/advisories/new
+    about: Send a private report that only you and the maintainer can read. Do not open a public issue for a security problem.
