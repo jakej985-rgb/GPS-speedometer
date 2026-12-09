@@ -50,6 +50,8 @@ Ensure the `path` under `actions/upload-artifact` matches exactly where your bui
 - **App code changed.** The `push` trigger has a `paths` filter for `app/src/**`, so GitHub starts the workflow only when a file under `app/src` changed. A change that touches only build files, docs or workflows never starts it, so there is no version bump and no release.
 - **A manual run.** `workflow_dispatch` always releases, because a person asked for it.
 
+Dependency and build-file changes (`app/build.gradle.kts`, the root `build.gradle.kts`, `gradle.properties`, the Gradle wrapper) do not cut a release. Merge them, then start the workflow by hand with `workflow_dispatch` to publish them.
+
 GitHub does not allow `paths` and `paths-ignore` on the same event, so the old ignore list is gone. The `paths` filter covers those cases.
 
 ### Why the commit message cannot decide this
