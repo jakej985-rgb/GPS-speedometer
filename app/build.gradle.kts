@@ -158,7 +158,7 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
 
     // Map (osmdroid OpenStreetMap)
-    implementation("org.osmdroid:osmdroid-android:6.1.18")
+    implementation("org.osmdroid:osmdroid-android:6.1.20")
 
     // Networking for Overpass API
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
