@@ -255,6 +255,10 @@ jobs:
             else
               printf -- '- No changes were recorded for this release.\n'
             fi
+            # Every release points at the install steps, so a user who lands on
+            # the release page does not have to find the wiki alone.
+            printf '\nTo install this release, see [Install](https://github.com/%s/wiki/Install).\n' \
+              "$GITHUB_REPOSITORY"
           } > release-notes.md
 
           echo "----- release notes -----"
