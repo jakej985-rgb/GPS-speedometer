@@ -218,8 +218,8 @@ jobs:
             echo "Signature OK: $apk is signed with alias $KEY_ALIAS"
           done
 
-      # The notes list what changed since the previous tag, so a user can see
-      # what an update brings. Merge commits are skipped: their subject is
+      # The notes list what a user gets from the update, so only changes a user
+      # can see are listed. Merge commits are skipped: their subject is
       # "Merge pull request #N ...", which says nothing about the change, and
       # the commits the pull request brought in are listed instead. The release
       # bump commit from the last release is never in the range, because the
@@ -232,18 +232,30 @@ jobs:
         run: |
           PREV_TAG=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD 2>/dev/null || true)
 
+          # Only features, fixes, performance work and reverts change what a
+          # user gets. The internal types (ci, chore, docs, build, test, style,
+          # refactor) and dependency bumps stay out of the notes. So does
+          # internal work that wears a user-visible type, such as "fix(ci): ...".
+          USER_VISIBLE='^(feat|fix|perf|revert)(\([^)]*\))?!?:'
+          INTERNAL_SCOPE='^(feat|fix|perf|revert)\((ci|build|deps|docs|test|tests)\)'
+
           if [ -n "$PREV_TAG" ]; then
             echo "Listing commits since $PREV_TAG"
-            COMMITS=$(git log "$PREV_TAG..HEAD" --no-merges \
-              --invert-grep --grep='^chore(release):' --pretty=format:'- %s' --max-count=50)
+            RANGE=("$PREV_TAG..HEAD" --max-count=50)
           else
             # The same fallback as the bump level step: a short history has no
             # HEAD~20 to start from, so count back from HEAD instead of naming
             # a range.
             echo "No earlier tag found; listing the last 20 commits"
-            COMMITS=$(git log HEAD --no-merges \
-              --invert-grep --grep='^chore(release):' --pretty=format:'- %s' --max-count=20)
+            RANGE=(HEAD --max-count=20)
           fi
+
+          # grep exits 1 when nothing matches, and the step runs under pipefail,
+          # so `|| true` keeps an empty list from failing the run.
+          COMMITS=$(git log "${RANGE[@]}" --no-merges --pretty=format:'%s' \
+            | grep -iE "$USER_VISIBLE" \
+            | grep -viE "$INTERNAL_SCOPE" \
+            | sed 's/^/- /' || true)
 
           {
             printf '## GPS Speedometer %s\n\n' "$TAG"
@@ -253,7 +265,7 @@ jobs:
             if [ -n "$COMMITS" ]; then
               printf '%s\n' "$COMMITS"
             else
-              printf -- '- No changes were recorded for this release.\n'
+              printf -- '- No user-visible changes in this release.\n'
             fi
             # Every release points at the install steps, so a user who lands on
             # the release page does not have to find the wiki alone.
