@@ -159,6 +159,44 @@ jobs:
           fi
           ls -lh "${release_apks[@]}" "${debug_apks[@]}"
 
+      # The notes list what changed since the previous tag, so a user can see
+      # what an update brings. Merge commits are skipped: their subject is
+      # "Merge pull request #N ...", which says nothing about the change, and
+      # the commits the pull request brought in are listed instead. The release
+      # bump commit from the last release is never in the range, because the
+      # range starts at the previous tag, which contains it.
+      - name: Write release notes from commit titles
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+          CODE: ${{ steps.version.outputs.code }}
+          SHA: ${{ github.sha }}
+        run: |
+          PREV_TAG=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD 2>/dev/null || true)
+          if [ -n "$PREV_TAG" ]; then
+            RANGE="$PREV_TAG..HEAD"
+            echo "Listing commits since $PREV_TAG"
+          else
+            RANGE="HEAD~20..HEAD"
+            echo "No earlier tag found; listing the last 20 commits"
+          fi
+
+          COMMITS=$(git log "$RANGE" --no-merges --invert-grep --grep='^chore(release):' --pretty=format:'- %s' --max-count=50)
+
+          {
+            printf '## GPS Speedometer %s\n\n' "$TAG"
+            printf -- '- Version Code: `%s`\n' "$CODE"
+            printf -- '- Built from commit `%s`.\n\n' "$(printf '%s' "$SHA" | cut -c1-7)"
+            printf '### Changes\n\n'
+            if [ -n "$COMMITS" ]; then
+              printf '%s\n' "$COMMITS"
+            else
+              printf -- '- No changes were recorded for this release.\n'
+            fi
+          } > release-notes.md
+
+          echo "----- release notes -----"
+          cat release-notes.md
+
       # A draft release alongside a tag that does not exist yet: GitHub creates
       # the tag only when the draft is published, so the release (and all of its
       # assets) is assembled before anything reaches main.
@@ -166,14 +204,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ steps.version.outputs.tag }}
-          CODE: ${{ steps.version.outputs.code }}
         run: |
-          cat > release-notes.md <<EOF
-          ## GPS Speedometer ${TAG}
-          - Version Code: \`${CODE}\`
-          - Automated release build generated from commit \`${GITHUB_SHA}\`.
-          - Passed Quality & Test Push Gatekeeper.
-          EOF
           gh release create "$TAG" \
             --draft \
             --title "Release $TAG" \
