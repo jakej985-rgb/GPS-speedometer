@@ -274,26 +274,42 @@ jobs:
           APP_PATHS=(app/src app/build.gradle.kts build.gradle.kts settings.gradle.kts
             gradle.properties gradle/wrapper/gradle-wrapper.properties)
 
+          # An empty list has two causes, and an automatic run must not publish
+          # either of them.
+          #
           # A push release runs because app code changed, so an empty list means
-          # the notes would hide the change. An automatic run stops before
-          # anything is tagged and asks for a clear title. A hand run goes on and
-          # lists every title, because a person looked at the range and chose to
-          # publish; without that way out, the app change could not leave at all.
+          # the notes would hide the change.
+          #
+          # The first release has no earlier tag, so the range is the last 20
+          # commits of a short history. When every one of them is internal, the
+          # notes would be empty too.
+          #
+          # In both cases an automatic run stops before anything is tagged and
+          # asks for a clear title. A hand run goes on and lists every title,
+          # because a person looked at the range and chose to publish; without
+          # that way out, the change could not leave at all.
           APP_CHANGED=''
           if [ -n "$PREV_TAG" ] && [ -n "$(git diff --name-only "$PREV_TAG..HEAD" -- "${APP_PATHS[@]}" | head -1)" ]; then
             APP_CHANGED=yes
           fi
 
-          if [ -z "$COMMITS" ] && [ -n "$APP_CHANGED" ]; then
-            if [ "$EVENT" != 'workflow_dispatch' ]; then
+          if [ -z "$COMMITS" ] && [ "$EVENT" != 'workflow_dispatch' ]; then
+            if [ -n "$APP_CHANGED" ]; then
               echo "::error::App code changed since $PREV_TAG, but every title in that range is internal."
-              echo "The release notes would not name the change, so nothing is tagged."
-              git log "${RANGE[@]}" --no-merges --pretty=format:'  %h %s'
-              echo ""
-              echo "Land one more commit with a clear title, or with no type prefix, and run the workflow again."
-              echo "To publish this change now, run the workflow by hand: it lists every title instead of stopping."
-              exit 1
+            else
+              # APP_CHANGED is only set when an earlier tag exists, so a tag is
+              # missing here: this is the first release.
+              echo "::error::First release: no earlier tag exists, and every title in the range is internal."
             fi
+            echo "The release notes would name nothing a user gets, so nothing is tagged."
+            git log "${RANGE[@]}" --no-merges --pretty=format:'  %h %s'
+            echo ""
+            echo "Land one more commit with a clear title, or with no type prefix, and run the workflow again."
+            echo "To publish this release now, run the workflow by hand: it lists every title instead of stopping."
+            exit 1
+          fi
+
+          if [ -z "$COMMITS" ]; then
             echo "::warning::A hand run found no clear title in the range; listing every title instead."
             COMMITS=$(git log "${RANGE[@]}" --no-merges \
               --invert-grep --grep='^chore(release):' --pretty=format:'- %s' || true)
