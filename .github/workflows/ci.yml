@@ -42,6 +42,50 @@ jobs:
         with:
           args: -color
 
+      # The release paths live in two places: the `paths` filter of the push
+      # trigger, and the APP_PATHS array in the release notes step. The filter
+      # decides when a release starts; the array decides whether the notes call
+      # a change app code. A drift would release on a path the notes do not
+      # test, or test a path that never starts a run, so any difference fails.
+      - name: Check the release path lists match
+        run: |
+          python3 - <<'PY'
+          import re
+          import sys
+
+          src = open('.github/workflows/auto-version-release.yml', encoding='utf-8').read()
+
+          push = re.search(r"^  push:\n(?:.*\n)*?^    paths:\n((?:^      - '.*'\n)+)", src, re.M)
+          if not push:
+              sys.exit('::error::Could not read the push paths from auto-version-release.yml')
+
+          array = re.search(r'APP_PATHS=\((.*?)\)', src, re.S)
+          if not array:
+              sys.exit('::error::Could not read APP_PATHS from the release notes step')
+
+          # A filter entry names a glob (`app/src/**`) and the notes entry names
+          # the folder it covers (`app/src`), so a trailing glob is stripped
+          # before the compare. Everything else must match word for word.
+          def names(path):
+              return path[:-3] if path.endswith('/**') else path.rstrip('/')
+
+          filter_raw = re.findall(r"^      - '(.*)'$", push.group(1), re.M)
+          notes_raw = array.group(1).split()
+          filter_list = sorted(names(p) for p in filter_raw)
+          notes_list = sorted(names(p) for p in notes_raw)
+
+          if not filter_list or not notes_list:
+              sys.exit('::error::One of the release path lists is empty')
+
+          if filter_list != notes_list:
+              print('::error::The release paths differ between the push filter and APP_PATHS.')
+              print('push filter:', filter_raw)
+              print('APP_PATHS: ', notes_raw)
+              sys.exit(1)
+
+          print('Release paths match:', ', '.join(filter_list))
+          PY
+
   test:
     name: Run Unit Tests & Lint
     runs-on: ubuntu-24.04
