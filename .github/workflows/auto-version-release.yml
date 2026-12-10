@@ -250,13 +250,18 @@ jobs:
           INTERNAL_TYPE='^(ci|chore|docs|build|test|style|refactor)(\([^)]*\))?!?:'
           INTERNAL_SCOPE='^[a-z]+\((ci|build|deps|docs|test|tests)\)!?:'
 
+          # The notes and the guard below must read the same commits, so this
+          # range has no cap. With `--max-count=50`, a range of more than 50
+          # commits let the guard pass on a clear title in the newest 50 while
+          # the older titles fell off the notes without a word.
           if [ -n "$PREV_TAG" ]; then
-            echo "Listing commits since $PREV_TAG"
-            RANGE=("$PREV_TAG..HEAD" --max-count=50)
+            echo "Listing every commit since $PREV_TAG"
+            RANGE=("$PREV_TAG..HEAD")
           else
             # The same fallback as the bump level step: a short history has no
             # HEAD~20 to start from, so count back from HEAD instead of naming
-            # a range.
+            # a range. The guard asks about this same window, so the two agree
+            # here too.
             echo "No earlier tag found; listing the last 20 commits"
             RANGE=(HEAD --max-count=20)
           fi
@@ -275,7 +280,8 @@ jobs:
             gradle.properties gradle/wrapper/gradle-wrapper.properties)
 
           # An empty list has two causes, and an automatic run must not publish
-          # either of them.
+          # either of them. The list and the check read the same range, so the
+          # message names the whole truth: nothing outside it was dropped.
           #
           # A push release runs because app code changed, so an empty list means
           # the notes would hide the change.
