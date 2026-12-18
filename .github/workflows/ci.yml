@@ -94,6 +94,34 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v7
 
+      # The app ID is the name Android knows the app by on a phone. Android
+      # treats a new ID as a different app: the user cannot update over the old
+      # one, and saved trips do not move. It changed once, off the com.example
+      # placeholder in v1.9.3. Any other value fails here, so an edit cannot
+      # break updates. The step is in the required "Run Unit Tests & Lint" job
+      # so the ruleset on main blocks the merge.
+      - name: Check the app ID is unchanged
+        run: |
+          python3 - <<'PY'
+          import re
+          import sys
+
+          EXPECTED = 'io.github.jakej985.gpsspeedometer'
+
+          with open('app/build.gradle.kts', encoding='utf-8') as f:
+              src = f.read()
+
+          # Only a real assignment counts: a comment that names the ID, or the
+          # namespace, is not the app ID. A variable or a second assignment is
+          # also rejected, because it may resolve to another value at build time.
+          found = re.findall(r'^\s*applicationId\s*=\s*"([^"]*)"\s*$', src, re.M)
+          if len(found) != 1:
+              sys.exit(f'::error::Expected one applicationId line in app/build.gradle.kts, found {len(found)}')
+          if found[0] != EXPECTED:
+              sys.exit(f'::error::applicationId is "{found[0]}", not "{EXPECTED}". A new app ID breaks app updates; do not change it.')
+          print(f'App ID OK: {EXPECTED}')
+          PY
+
       - name: Set up JDK 17
         uses: actions/setup-java@v6
         with:
