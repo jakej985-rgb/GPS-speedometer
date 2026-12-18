@@ -379,12 +379,49 @@ jobs:
           export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/release_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
           git remote set-url origin "git@github.com:${GITHUB_REPOSITORY}.git"
 
+          # The commit the APKs were built from. A later main commit is only
+          # safe to put the tag on when it leaves the app files alone.
+          BUILT_SHA=$(git rev-parse HEAD)
+          APP_PATHS=(app/src app/build.gradle.kts build.gradle.kts settings.gradle.kts
+            gradle.properties gradle/wrapper/gradle-wrapper.properties)
+
           git add version.properties
           git commit -m "chore(release): bump version to ${TAG} [skip ci]"
-          git tag -a "$TAG" -m "Release $TAG"
 
-          git push origin main
-          git push origin "$TAG"
+          # A pull request can merge into main while this run is in progress.
+          # The bump commit is then behind main and a plain push is rejected.
+          # So fetch main and rebase the bump onto it just before the push, and
+          # try again if main moves between the fetch and the push. The tag is
+          # placed on the rebased commit, because that is the commit main gets.
+          #
+          # New commits on main can carry app changes that are not in the APKs
+          # built above. Tagging those commits would publish a release whose
+          # tag does not match its APKs. So a new main that touches any app path
+          # stops the run; the draft release is removed below and the workflow
+          # can be run again on the new main.
+          pushed=''
+          for attempt in 1 2 3; do
+            git fetch origin +refs/heads/main:refs/remotes/origin/main
+            CHANGED=$(git diff --name-only "$BUILT_SHA" origin/main -- "${APP_PATHS[@]}")
+            if [ -n "$CHANGED" ]; then
+              echo "::error::main changed app files after this run built the APKs. Not tagging commits that were not built:"
+              printf '%s\n' "$CHANGED"
+              echo "Run the workflow again on the new main to build and release it."
+              exit 1
+            fi
+            git rebase origin/main
+            git tag -fa "$TAG" -m "Release $TAG"
+            if git push origin main && git push origin "$TAG"; then
+              pushed=yes
+              break
+            fi
+            echo "::warning::Push attempt ${attempt} failed; main moved again. Rebasing and retrying."
+            sleep 5
+          done
+          if [ "$pushed" != 'yes' ]; then
+            echo "::error::Could not push the version bump to main after 3 attempts."
+            exit 1
+          fi
 
           rm -f "$HOME/.ssh/release_key"
 
