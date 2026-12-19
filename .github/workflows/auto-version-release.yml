@@ -226,6 +226,18 @@ jobs:
             echo "Signature OK: $apk is signed with alias $KEY_ALIAS"
           done
 
+      # A user can check that a downloaded APK is the file this run built.
+      # SHA256SUMS.txt lists only the file names, so the check works in the
+      # folder where the user saved the two APKs:
+      #   sha256sum -c SHA256SUMS.txt
+      - name: Write SHA-256 checksums for the APKs
+        run: |
+          set -euo pipefail
+          cd app/build/outputs/apk
+          sha256sum release/*.apk debug/*.apk \
+            | sed 's#  [a-z]*/#  #' > "$GITHUB_WORKSPACE/SHA256SUMS.txt"
+          cat "$GITHUB_WORKSPACE/SHA256SUMS.txt"
+
       # The notes list what a user gets from the update, so only changes a user
       # can see are listed. Merge commits are skipped: their subject is
       # "Merge pull request #N ...", which says nothing about the change, and
@@ -357,7 +369,8 @@ jobs:
             --title "Release $TAG" \
             --notes-file release-notes.md \
             app/build/outputs/apk/release/*.apk \
-            app/build/outputs/apk/debug/*.apk
+            app/build/outputs/apk/debug/*.apk \
+            SHA256SUMS.txt
 
       - name: Commit, tag, and push version bump
         id: push_bump
