@@ -24,6 +24,8 @@ val vPatch = versionProps.getProperty("VERSION_PATCH", "0")
 val vCode = versionProps.getProperty("VERSION_CODE", "1").toInt()
 
 android {
+    // The namespace names the generated code (R, BuildConfig), so it stays the
+    // same. It is never shown on a phone.
     namespace = "com.example.gpsspeedometer"
     // Compose 1.13.1 (compose-bom 2026.12.00) requires compiling against API 37.1+
     compileSdk {
@@ -33,7 +35,12 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.example.gpsspeedometer"
+        // The app ID is the name Android knows this app by on a phone. Android
+        // treats a new ID as a different, unrelated app: users cannot update
+        // over the old one, and its data does not move. So this value must stay
+        // stable for the life of the app. It is tied to the GitHub account that
+        // owns the repository, not to a domain, so no domain can lapse.
+        applicationId = "io.github.jakej985.gpsspeedometer"
         minSdk = 29
         targetSdk = 37
         versionCode = vCode
